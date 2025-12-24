@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profesyonel Motorsiklet Yarış Simülatörü</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 1200px;
+            height: 800px;
+            background: linear-gradient(to bottom, #87CEEB 0%, #87CEEB 50%, #228B22 50%, #228B22 100%);
+        }
+
+        #gameCanvas {
+            border: 3px solid #333;
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .hud-panel {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #00ff00;
+        }
+
+        #speedometer {
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            min-width: 200px;
+        }
+
+        #racingInfo {
+            top: 20px;
+            left: 20px;
+            font-size: 16px;
+        }
+
+        #brakingIndicator {
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 28px;
+            font-weight: bold;
+            padding: 20px 40px;
+            border: 3px solid #fff;
+            transition: all 0.2s;
+        }
+
+        .brake-none {
+            background: rgba(0, 255, 0, 0.8) !important;
+            border-color: #0f0 !important;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.8);
+        }
+
+        .brake-light {
+            background: rgba(255, 255, 0, 0.8) !important;
+            border-color: #ff0 !important;
+            box-shadow: 0 0 20px rgba(255, 255, 0, 0.8);
+        }
+
+        .brake-medium {
+            background: rgba(255, 165, 0, 0.8) !important;
+            border-color: #fa0 !important;
+            box-shadow: 0 0 20px rgba(255, 165, 0, 0.8);
+        }
+
+        .brake-heavy {
+            background: rgba(255, 0, 0, 0.8) !important;
+            border-color: #f00 !important;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.8);
+            animation: pulse 0.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.05); }
+        }
+
+        #instructions {
+            bottom: 20px;
+            left: 20px;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .speed-value {
+            font-size: 48px;
+            color: #00ff00;
+            font-weight: bold;
+        }
+
+        .racing-line-indicator {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 18px;
+            color: #00ffff;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 5px;
+            border: 2px solid #00ffff;
+        }
+
+        .gear-indicator {
+            font-size: 36px;
+            color: #ffaa00;
+            margin-top: 10px;
+        }
+
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        #startScreen h1 {
+            color: #00ff00;
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        #startScreen p {
+            color: #fff;
+            font-size: 18px;
+            margin: 10px 0;
+            text-align: center;
+            max-width: 800px;
+        }
+
+        #startButton {
+            margin-top: 30px;
+            padding: 15px 40px;
+            font-size: 24px;
+            background: #00ff00;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            pointer-events: all;
+        }
+
+        #startButton:hover {
+            background: #00cc00;
+            transform: scale(1.1);
+            box-shadow: 0 0 20px #00ff00;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="1200" height="800"></canvas>
+
+        <div id="hud">
+            <div id="speedometer" class="hud-panel">
+                <div>HIZ</div>
+                <div class="speed-value"><span id="speed">0</span> km/h</div>
+                <div class="gear-indicator">Vites: <span id="gear">1</span></div>
+                <div style="margin-top: 10px; font-size: 14px;">
+                    Tur: <span id="lapTime">00:00.000</span>
+                </div>
+            </div>
+
+            <div id="racingInfo" class="hud-panel">
+                <div style="font-size: 20px; color: #00ff00; margin-bottom: 10px;">🏁 Mugello Circuit</div>
+                <div>📍 Pozisyon: <span id="position">0</span>m</div>
+                <div>🎯 Sonraki Viraj: <span id="nextCorner">--</span></div>
+                <div>📏 Mesafe: <span id="cornerDistance">--</span>m</div>
+                <div>⚡ Apex Hızı: <span id="apexSpeed">--</span> km/h</div>
+            </div>
+
+            <div id="brakingIndicator" class="hud-panel brake-none">
+                <div id="brakeText">İDEAL HIZ</div>
+            </div>
+
+            <div class="racing-line-indicator">
+                <span id="racingLineHelp">Mavi çizgiyi takip edin</span>
+            </div>
+
+            <div id="instructions" class="hud-panel">
+                <strong>KONTROLLER:</strong><br>
+                ↑ Gaz / ↓ Fren<br>
+                ← Sol / → Sağ<br>
+                SPACE: El Freni
+            </div>
+        </div>
+
+        <div id="startScreen">
+            <h1>🏍️ PROFESYONEL MOTORSİKLET YARIŞ SİMÜLATÖRÜ</h1>
+            <p><strong>Mugello Circuit - İtalya</strong></p>
+            <p>Bu simülatör, profesyonel motorsiklet yarışçılarının kullandığı teknikleri öğretir:</p>
+            <p>🔵 <strong>Racing Line (Yarış Çizgisi):</strong> Virajlardan en hızlı şekilde geçmek için ideal yolu gösterir</p>
+            <p>🔴🟡🟢 <strong>Fren Bölgeleri:</strong> Viraja yaklaşırken ne kadar fren yapmanız gerektiğini gösterir</p>
+            <p>🎯 <strong>Apex Noktaları:</strong> Virajın en içindeki en kritik noktayı öğrenin</p>
+            <p>⚡ <strong>Gerçekçi Fizik:</strong> Profesyonel verilerle tasarlanmış gerçekçi motor ve fren sistemi</p>
+            <button id="startButton">YARIŞA BAŞLA</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width;
+        const height = canvas.height;
+
+        // Game state
+        let gameStarted = false;
+        let position = 0;
+        let speed = 0;
+        let playerX = 0;
+        let gear = 1;
+        let lapTime = 0;
+
+        // Input state
+        const keys = {};
+
+        // Physics constants (based on MotoGP data)
+        const MAX_SPEED = 340; // km/h
+        const ACCELERATION = 0.5;
+        const BRAKING = 1.2;
+        const FRICTION = 0.02;
+        const TURN_SPEED = 0.03;
+
+        // Professional Mugello Circuit track data
+        // Based on actual Mugello circuit (5.245 km)
+        const trackSegments = [
+            // Start/Finish Straight
+            { length: 300, curve: 0, name: "Start/Finish", racingLine: 0, apexSpeed: 340 },
+
+            // San Donato (Turn 1) - Heavy braking from 340 to 100 km/h
+            { length: 80, curve: -0.4, name: "San Donato", racingLine: 0.3, apexSpeed: 100, brakeZone: 150 },
+            { length: 60, curve: -0.3, name: "San Donato Apex", racingLine: 0.5, apexSpeed: 100 },
+            { length: 50, curve: -0.2, name: "San Donato Exit", racingLine: 0.3, apexSpeed: 120 },
+
+            // Luco/Poggio Secco (Turns 2-3)
+            { length: 100, curve: 0, name: "Acceleration", racingLine: 0, apexSpeed: 200 },
+            { length: 70, curve: 0.3, name: "Luco", racingLine: -0.3, apexSpeed: 160, brakeZone: 100 },
+            { length: 80, curve: 0.4, name: "Poggio Secco", racingLine: -0.4, apexSpeed: 140, brakeZone: 80 },
+            { length: 60, curve: 0.2, name: "Exit Poggio", racingLine: -0.2, apexSpeed: 180 },
+
+            // Materassi (Turn 4) - Fast section
+            { length: 150, curve: -0.15, name: "Materassi", racingLine: 0.2, apexSpeed: 240 },
+
+            // Casanova-Savelli (Turns 5-6)
+            { length: 200, curve: 0, name: "Straight to Casanova", racingLine: 0, apexSpeed: 300 },
+            { length: 90, curve: -0.5, name: "Casanova", racingLine: 0.4, apexSpeed: 90, brakeZone: 180 },
+            { length: 70, curve: -0.3, name: "Savelli", racingLine: 0.3, apexSpeed: 110 },
+            { length: 80, curve: 0, name: "Exit Savelli", racingLine: 0, apexSpeed: 150 },
+
+            // Arrabiata 1-2 (Turns 8-9) - Famous section
+            { length: 120, curve: 0, name: "Approach Arrabiata", racingLine: 0, apexSpeed: 250 },
+            { length: 100, curve: 0.6, name: "Arrabiata 1", racingLine: -0.5, apexSpeed: 80, brakeZone: 200 },
+            { length: 90, curve: 0.5, name: "Arrabiata 2", racingLine: -0.4, apexSpeed: 95 },
+            { length: 70, curve: 0.3, name: "Exit Arrabiata", racingLine: -0.2, apexSpeed: 140 },
+
+            // Scarperia/Palagio (Turns 10-11)
+            { length: 180, curve: 0, name: "Acceleration Zone", racingLine: 0, apexSpeed: 280 },
+            { length: 80, curve: -0.4, name: "Scarperia", racingLine: 0.4, apexSpeed: 120, brakeZone: 140 },
+            { length: 100, curve: -0.2, name: "Palagio", racingLine: 0.3, apexSpeed: 160 },
+
+            // Correntaio (Turn 12) - Fast
+            { length: 150, curve: 0.2, name: "Correntaio", racingLine: -0.2, apexSpeed: 220 },
+
+            // Biondetti 1-2 (Turns 13-14)
+            { length: 120, curve: 0, name: "To Biondetti", racingLine: 0, apexSpeed: 290 },
+            { length: 80, curve: -0.5, name: "Biondetti 1", racingLine: 0.4, apexSpeed: 110, brakeZone: 160 },
+            { length: 70, curve: -0.4, name: "Biondetti 2", racingLine: 0.4, apexSpeed: 130 },
+
+            // Bucine (Turn 15) - Final corner
+            { length: 100, curve: 0, name: "Acceleration", racingLine: 0, apexSpeed: 200 },
+            { length: 90, curve: 0.3, name: "Bucine", racingLine: -0.3, apexSpeed: 180, brakeZone: 100 },
+            { length: 200, curve: 0, name: "Final Straight", racingLine: 0, apexSpeed: 340 }
+        ];
+
+        // Build complete track
+        let trackLength = 0;
+        trackSegments.forEach(seg => {
+            seg.start = trackLength;
+            trackLength += seg.length;
+        });
+
+        // Get current track segment
+        function getCurrentSegment() {
+            const pos = position % trackLength;
+            for (let seg of trackSegments) {
+                if (pos >= seg.start && pos < seg.start + seg.length) {
+                    return seg;
+                }
+            }
+            return trackSegments[0];
+        }
+
+        // Get upcoming segment
+        function getUpcomingSegment(lookAhead = 100) {
+            const futurePos = (position + lookAhead) % trackLength;
+            for (let seg of trackSegments) {
+                if (futurePos >= seg.start && futurePos < seg.start + seg.length) {
+                    return seg;
+                }
+            }
+            return trackSegments[0];
+        }
+
+        // Calculate braking indicator
+        function getBrakingStatus() {
+            const currentSeg = getCurrentSegment();
+            const nextSeg = getUpcomingSegment(100);
+
+            // Find next corner with brake zone
+            let distanceToCorner = 0;
+            let targetSpeed = MAX_SPEED;
+
+            for (let i = 0; i < trackSegments.length; i++) {
+                const futurePos = (position + distanceToCorner) % trackLength;
+                let seg = null;
+
+                for (let s of trackSegments) {
+                    if (futurePos >= s.start && futurePos < s.start + s.length) {
+                        seg = s;
+                        break;
+                    }
+                }
+
+                if (seg && seg.brakeZone) {
+                    const distanceToZone = (seg.start - (position % trackLength) + trackLength) % trackLength;
+
+                    if (distanceToZone < 300) {
+                        targetSpeed = seg.apexSpeed;
+                        distanceToCorner = distanceToZone;
+
+                        // Calculate required braking
+                        const speedDiff = speed - targetSpeed;
+                        const brakingDistance = (speed * speed - targetSpeed * targetSpeed) / (2 * BRAKING * 10);
+
+                        document.getElementById('nextCorner').textContent = seg.name;
+                        document.getElementById('cornerDistance').textContent = Math.round(distanceToZone);
+                        document.getElementById('apexSpeed').textContent = Math.round(targetSpeed);
+
+                        if (speedDiff > 100 && distanceToCorner < brakingDistance) {
+                            return { level: 'heavy', text: 'FREN! ŞİDDETLİ' };
+                        } else if (speedDiff > 50 && distanceToCorner < brakingDistance * 1.3) {
+                            return { level: 'medium', text: 'FREN - ORTA' };
+                        } else if (speedDiff > 20 && distanceToCorner < brakingDistance * 1.5) {
+                            return { level: 'light', text: 'Hafif Fren' };
+                        } else if (speedDiff <= 20) {
+                            return { level: 'none', text: 'İDEAL HIZ' };
+                        }
+
+                        return { level: 'none', text: 'HAZIRLAN' };
+                    }
+                }
+
+                distanceToCorner += 50;
+                if (distanceToCorner > 500) break;
+            }
+
+            document.getElementById('nextCorner').textContent = '--';
+            document.getElementById('cornerDistance').textContent = '--';
+            document.getElementById('apexSpeed').textContent = '--';
+
+            return { level: 'none', text: 'TAM GAZ' };
+        }
+
+        // Update braking indicator UI
+        function updateBrakingIndicator() {
+            const status = getBrakingStatus();
+            const indicator = document.getElementById('brakingIndicator');
+            const text = document.getElementById('brakeText');
+
+            indicator.className = 'hud-panel brake-' + status.level;
+            text.textContent = status.text;
+        }
+
+        // Calculate gear based on speed
+        function calculateGear(speed) {
+            if (speed < 50) return 1;
+            if (speed < 100) return 2;
+            if (speed < 150) return 3;
+            if (speed < 200) return 4;
+            if (speed < 250) return 5;
+            return 6;
+        }
+
+        // Draw road in pseudo-3D
+        function drawRoad() {
+            const camHeight = 1500;
+            const roadWidth = 2000;
+            const drawDistance = 300;
+            const segmentLength = 200;
+
+            // Draw from far to near
+            for (let n = drawDistance; n > 0; n--) {
+                const segment = getSegmentAtPosition(position + n);
+                const nextSegment = getSegmentAtPosition(position + n + 1);
+
+                // Calculate 3D projection
+                const z = n * segmentLength;
+                const scale = camHeight / (z + camHeight);
+                const nextScale = camHeight / (z - segmentLength + camHeight);
+
+                // Base X position with curves
+                let baseX = 0;
+                let nextBaseX = 0;
+
+                // Accumulate curves
+                for (let i = 0; i < n; i++) {
+                    const seg = getSegmentAtPosition(position + i);
+                    baseX += seg.curve * 5;
+                }
+                for (let i = 0; i < n + 1; i++) {
+                    const seg = getSegmentAtPosition(position + i);
+                    nextBaseX += seg.curve * 5;
+                }
+
+                baseX -= playerX * 50;
+                nextBaseX -= playerX * 50;
+
+                // Calculate screen coordinates
+                const x1 = width/2 + (baseX - roadWidth/2) * scale;
+                const y1 = height - camHeight * scale;
+                const w1 = roadWidth * scale;
+
+                const x2 = width/2 + (nextBaseX - roadWidth/2) * nextScale;
+                const y2 = height - camHeight * nextScale;
+                const w2 = roadWidth * nextScale;
+
+                // Draw grass
+                ctx.fillStyle = n % 3 === 0 ? '#228B22' : '#2a9d2a';
+                ctx.fillRect(0, y1, width, y2 - y1);
+
+                // Draw road surface
+                const roadColor = n % 2 === 0 ? '#555' : '#666';
+                ctx.fillStyle = roadColor;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.lineTo(x2 + w2, y2);
+                ctx.lineTo(x1 + w1, y1);
+                ctx.closePath();
+                ctx.fill();
+
+                // Draw racing line
+                const racingLineOffset = segment.racingLine * roadWidth * 0.3;
+                const nextRacingLineOffset = nextSegment.racingLine * roadWidth * 0.3;
+
+                const lineX1 = width/2 + (baseX + racingLineOffset) * scale;
+                const lineX2 = width/2 + (nextBaseX + nextRacingLineOffset) * nextScale;
+
+                ctx.strokeStyle = '#00BFFF';
+                ctx.lineWidth = Math.max(2, 8 * scale);
+                ctx.beginPath();
+                ctx.moveTo(lineX1, y1);
+                ctx.lineTo(lineX2, y2);
+                ctx.stroke();
+
+                // Draw center line
+                if (n % 4 < 2) {
+                    const centerX1 = width/2 + baseX * scale;
+                    const centerX2 = width/2 + nextBaseX * nextScale;
+
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = Math.max(1, 4 * scale);
+                    ctx.beginPath();
+                    ctx.moveTo(centerX1, y1);
+                    ctx.lineTo(centerX2, y2);
+                    ctx.stroke();
+                }
+
+                // Draw edge markers
+                const markerInterval = 20;
+                if (n % markerInterval === 0) {
+                    // Left marker
+                    ctx.fillStyle = '#ff0000';
+                    ctx.fillRect(x1 - 10 * scale, y1, 8 * scale, 20 * scale);
+
+                    // Right marker
+                    ctx.fillRect(x1 + w1 + 2 * scale, y1, 8 * scale, 20 * scale);
+                }
+
+                // Draw brake zone markers
+                if (segment.brakeZone) {
+                    const distanceToBrakeZone = (segment.start - (position % trackLength) + trackLength) % trackLength;
+
+                    if (distanceToBrakeZone < segment.brakeZone && distanceToBrakeZone > 0 && n % 5 === 0) {
+                        const markerSize = 15 * scale;
+
+                        // Left brake marker
+                        ctx.fillStyle = '#ff0000';
+                        ctx.fillRect(x1 + w1 * 0.2, y1, markerSize, markerSize * 2);
+
+                        // Right brake marker
+                        ctx.fillRect(x1 + w1 * 0.8 - markerSize, y1, markerSize, markerSize * 2);
+                    }
+                }
+            }
+
+            // Draw sky
+            const gradient = ctx.createLinearGradient(0, 0, 0, height * 0.5);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#E0F6FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, width, height * 0.5);
+
+            // Draw horizon
+            ctx.fillStyle = '#2F4F2F';
+            ctx.fillRect(0, height * 0.47, width, height * 0.06);
+        }
+
+        function getSegmentAtPosition(pos) {
+            const p = pos % trackLength;
+            for (let seg of trackSegments) {
+                if (p >= seg.start && p < seg.start + seg.length) {
+                    return seg;
+                }
+            }
+            return trackSegments[0];
+        }
+
+        // Update physics
+        function update(deltaTime) {
+            if (!gameStarted) return;
+
+            const dt = deltaTime / 16.67; // Normalize to 60fps
+            const currentSeg = getCurrentSegment();
+
+            // Handle acceleration
+            if (keys['ArrowUp']) {
+                speed += ACCELERATION * dt;
+            }
+
+            // Handle braking
+            if (keys['ArrowDown'] || keys[' ']) {
+                speed -= BRAKING * dt;
+            }
+
+            // Apply friction and drag
+            const dragFactor = 1 - (speed / MAX_SPEED) * 0.01;
+            speed -= FRICTION * speed * dt * dragFactor;
+
+            // Corner slowdown (realistic motorcycle physics)
+            if (Math.abs(currentSeg.curve) > 0.1) {
+                const cornerSpeed = Math.abs(currentSeg.curve) * speed * 0.3;
+                speed -= cornerSpeed * dt * 0.05;
+            }
+
+            // Clamp speed
+            speed = Math.max(0, Math.min(MAX_SPEED, speed));
+
+            // Handle steering
+            if (keys['ArrowLeft']) {
+                playerX -= TURN_SPEED * dt;
+            }
+            if (keys['ArrowRight']) {
+                playerX += TURN_SPEED * dt;
+            }
+
+            // Apply curve to player position
+            playerX += currentSeg.curve * speed * 0.0001 * dt;
+
+            // Clamp player position and apply off-track penalty
+            const maxX = 0.8;
+            if (Math.abs(playerX) > maxX) {
+                playerX = Math.sign(playerX) * maxX;
+                speed *= 0.95; // Slow down when off racing line
+            }
+
+            // Update position
+            position += speed * 0.1 * dt;
+
+            // Update gear
+            gear = calculateGear(speed);
+
+            // Update lap time
+            lapTime += deltaTime;
+        }
+
+        // Update HUD
+        function updateHUD() {
+            document.getElementById('speed').textContent = Math.round(speed);
+            document.getElementById('gear').textContent = gear;
+            document.getElementById('position').textContent = Math.round(position % trackLength);
+
+            const minutes = Math.floor(lapTime / 60000);
+            const seconds = Math.floor((lapTime % 60000) / 1000);
+            const ms = Math.floor((lapTime % 1000));
+            document.getElementById('lapTime').textContent =
+                `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+
+            updateBrakingIndicator();
+
+            // Update racing line help
+            const currentSeg = getCurrentSegment();
+            let helpText = 'Mavi çizgiyi takip edin';
+
+            if (Math.abs(currentSeg.curve) > 0.3) {
+                if (currentSeg.racingLine > 0.2) {
+                    helpText = '← Viraj için sola yatın';
+                } else if (currentSeg.racingLine < -0.2) {
+                    helpText = '→ Viraj için sağa yatın';
+                }
+            }
+
+            document.getElementById('racingLineHelp').textContent = helpText;
+        }
+
+        // Main game loop
+        let lastTime = 0;
+        function gameLoop(currentTime) {
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            update(deltaTime);
+
+            // Clear canvas
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw game
+            drawRoad();
+
+            // Draw motorcycle dashboard view (handlebars)
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, height - 120, width, 120);
+
+            // Draw handlebars
+            ctx.strokeStyle = '#888';
+            ctx.lineWidth = 15;
+            ctx.beginPath();
+            ctx.arc(width * 0.25, height - 20, 80, Math.PI * 0.7, Math.PI * 1.3);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(width * 0.75, height - 20, 80, Math.PI * 1.7, Math.PI * 2.3);
+            ctx.stroke();
+
+            // Update HUD
+            updateHUD();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            if (e.key === ' ') e.preventDefault();
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        document.getElementById('startButton').addEventListener('click', () => {
+            document.getElementById('startScreen').style.display = 'none';
+            gameStarted = true;
+            lastTime = performance.now();
+            gameLoop(lastTime);
+        });
+
+        // Initial draw
+        drawRoad();
+    </script>
+</body>
+</html>
